@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reader-v5"
+version = "5.0.0"
+description = "Reader V5: ink reader for 8 to 9.4 um scans of the Herculaneum scrolls"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Domenico Russo"}]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "torch>=2.4",
+    "opencv-python-headless>=4.8",
+    "tifffile>=2023.7",
+    "imagecodecs>=2023.7",
+    "zarr>=3",
+    "fsspec",
+    "aiohttp",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+reader-v5 = "reader_v5.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

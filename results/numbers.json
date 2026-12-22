@@ -1,0 +1,188 @@
+{
+ "ink_auc": {
+  "V3": {
+   "0841_w00": 0.8756,
+   "0841_ag1": 0.8039,
+   "0841_ag2": 0.8291,
+   "1447_w058": 0.8522,
+   "1447_w060": 0.7659,
+   "five_page_mean": 0.8253,
+   "w047": 0.9275
+  },
+  "V5": {
+   "0841_w00": 0.8902,
+   "0841_ag1": 0.844,
+   "0841_ag2": 0.8486,
+   "1447_w058": 0.883,
+   "1447_w060": 0.823,
+   "five_page_mean": 0.8577,
+   "w047": 0.9117
+  }
+ },
+ "compressed_auc": {
+  "w00": {
+   "V3": 0.8216,
+   "V5": 0.8836
+  },
+  "ag1": {
+   "V3": 0.7719,
+   "V5": 0.8402
+  },
+  "ag2": {
+   "V3": 0.8109,
+   "V5": 0.8416
+  }
+ },
+ "PHerc0846B": {
+  "V3": {
+   "letters_apart": 0.7352,
+   "letter_ink_found": 43.9544
+  },
+  "V5": {
+   "letters_apart": 0.7852,
+   "letter_ink_found": 51.1379
+  }
+ },
+ "blank_papyrus_marked_percent": {
+  "V3": 5.6485,
+  "V5": 8.7748
+ },
+ "mesh_shift_auc": {
+  "V3": {
+   "-6": 0.845,
+   "-4": 0.909,
+   "-3": 0.939,
+   "-2": 0.959,
+   "0": 0.96,
+   "2": 0.931,
+   "3": 0.914,
+   "4": 0.897,
+   "6": 0.876
+  },
+  "V5": {
+   "-6": 0.763,
+   "-4": 0.963,
+   "-3": 0.974,
+   "-2": 0.976,
+   "0": 0.971,
+   "2": 0.961,
+   "3": 0.953,
+   "4": 0.915,
+   "6": 0.889
+  }
+ },
+ "layer_order": {
+  "PHerc0846B_sheet": {
+   "right": true,
+   "forward": 0.334,
+   "reverse": 0.771,
+   "true": "reverse",
+   "decided": true
+  },
+  "PHerc0306B_line": {
+   "right": true,
+   "forward": 0.682,
+   "reverse": 0.265,
+   "true": "forward",
+   "decided": true
+  },
+  "PHerc1756p_000051": {
+   "right": true,
+   "forward": 0.824,
+   "reverse": 0.382,
+   "true": "forward",
+   "decided": true
+  },
+  "PHerc1756p_000052": {
+   "right": true,
+   "forward": 0.816,
+   "reverse": 0.443,
+   "true": "forward",
+   "decided": true
+  },
+  "PHerc0841_w00": {
+   "right": true,
+   "forward": 0.639,
+   "reverse": 0.309,
+   "true": "forward",
+   "decided": true
+  },
+  "PHerc0841_ag1": {
+   "right": true,
+   "forward": 0.511,
+   "reverse": 0.35,
+   "true": "forward",
+   "decided": true
+  },
+  "PHerc0841_ag2": {
+   "right": true,
+   "forward": 0.662,
+   "reverse": 0.342,
+   "true": "forward",
+   "decided": true
+  },
+  "PHerc1447_w058": {
+   "right": true,
+   "forward": 0.279,
+   "reverse": 0.689,
+   "true": "reverse",
+   "decided": true
+  },
+  "PHerc1447_w060": {
+   "right": true,
+   "forward": 0.289,
+   "reverse": 0.734,
+   "true": "reverse",
+   "decided": true
+  },
+  "blank_a": {
+   "right": true,
+   "forward": 0.848,
+   "reverse": 0.151,
+   "true": "forward",
+   "decided": true
+  },
+  "blank_b": {
+   "right": true,
+   "forward": 0.748,
+   "reverse": 0.311,
+   "true": "forward",
+   "decided": true
+  },
+  "w047_a": {
+   "right": true,
+   "forward": 0.886,
+   "reverse": 0.107,
+   "true": "forward",
+   "decided": true
+  },
+  "w047_b": {
+   "right": true,
+   "forward": 0.821,
+   "reverse": 0.162,
+   "true": "forward",
+   "decided": true
+  },
+  "PHercParis3_r2-s007": {
+   "right": null,
+   "forward": 0.601,
+   "reverse": 0.525,
+   "true": "reverse",
+   "decided": false
+  },
+  "PHercParis3_r3-s003": {
+   "right": null,
+   "forward": 0.585,
+   "reverse": 0.538,
+   "true": "reverse",
+   "decided": false
+  },
+  "PHercParis3_r3-s006": {
+   "right": null,
+   "forward": 0.588,
+   "reverse": 0.573,
+   "true": "reverse",
+   "decided": false
+  }
+ }
+}
