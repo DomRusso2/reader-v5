@@ -360,8 +360,8 @@ class ReaderV5(nn.Module):
         return 0.5 * (self.focus_volumetric.offset_and_side(x)[1].float() + self.focus_planar.offset_and_side(x)[1].float())
 
 
-def load_reader(path: str | Path, device: str = "cuda", fast: bool = True) -> ReaderV5:
-    """Load a checkpoint; fast=True uses the fused CUDA kernels when possible, fast=False gives the trainable plain network."""
+def load_reader(path: str | Path, device: str = "cuda", fast: bool = False) -> ReaderV5:
+    """Load a checkpoint. fast=True swaps in the fused CUDA kernels where they run: the same readings sooner, but the model can no longer be trained."""
     ck = torch.load(str(path), map_location="cpu", weights_only=True)
     if ck.get("format") != "reader-v5":
         raise ValueError(f"{path} is not a Reader V5 checkpoint")

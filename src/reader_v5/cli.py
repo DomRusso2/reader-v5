@@ -144,7 +144,7 @@ def read(args, stacks: dict[float, np.ndarray], ok: np.ndarray | None) -> dict[b
     """Read, save the map(s), and return the focus offsets for each direction that was read.
     stacks: one 21-layer stack per depth view; several views are averaged into one map."""
     t = time.time()
-    model = load_reader(args.ckpt, args.device)
+    model = load_reader(args.ckpt, args.device, not args.plain)
     shape = next(iter(stacks.values())).shape
     scaled = {v: rescale(s, args.voxel_um, args.scale) for v, s in stacks.items()}
     if args.direction == "auto":
@@ -253,6 +253,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--scale", type=positive, default=1.0, help="read the page larger or smaller; 1.2 can separate soft letters better")
         p.add_argument("--passes", type=int, default=1, choices=[1, 4, 8], help="also read turned and mirrored copies")
         p.add_argument("--overlap", type=float, default=0.5)
+        p.add_argument("--plain", action="store_true", help="read with the network as it was published, without the faster CUDA kernels")
         p.add_argument("--batch-size", type=int, default=6)
         p.add_argument("--device", help="cuda or cpu (default: the GPU when PyTorch sees one)")
         p.add_argument("--save-offset", action="store_true", help="also save the auto-focus offset map, in layers of the volume (read-sv) or voxels of the scan (read-tifxyz)")

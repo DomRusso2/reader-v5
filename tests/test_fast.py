@@ -73,5 +73,17 @@ def test_a_failed_acceleration_gives_the_plain_network(tmp_path, monkeypatch, ca
     monkeypatch.setattr(torch.cuda, "current_device", lambda: 0)
     monkeypatch.setattr(torch.nn.Module, "to", lambda self, *a, **k: self)
     monkeypatch.setattr(fast, "accelerate", broken)
-    assert isinstance(load_reader(path, "cuda").planar, PlanarReader)
+    assert isinstance(load_reader(path, "cuda", fast=True).planar, PlanarReader)
     assert "no kernels" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("device", ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU"))])
+def test_the_library_gives_a_network_that_can_be_trained(tmp_path, device):
+    path = tmp_path / "ckpt.pt"
+    torch.save({"format": "reader-v5", "w_volumetric": 0.8, "w_plain": 0.55, "state_dict": ReaderV5().state_dict()}, path)
+    model = load_reader(path, device).train()
+    ink, dz = model(torch.randn(1, 1, LAYERS, 64, 64, device=device))
+    (ink.mean() + dz.mean()).backward()
+    params = [p for p in model.parameters() if p.requires_grad]
+    assert params and all(p.dtype == torch.float32 for p in params)
+    assert sum(p.grad is not None and bool(p.grad.abs().sum() > 0) for p in params) > 0.9 * len(params)

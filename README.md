@@ -68,6 +68,8 @@ reader-v5 read-tifxyz --tifxyz my_segment/ --zarr https://.../scan.zarr --ckpt r
 - **Scans:** made for 8 to 9.4 µm scans. On a 2.4 µm scan add `--level 2`, which reads its 9.6 µm level.
 - **Compressed scans:** the [volcomp copies](https://dl.ash2txt.org/community-uploads/forrest/volcomp/) by Forrest need the
   `volcomp-zarr` package from [volume-compressor](https://github.com/SuperOptimizer/volume-compressor/tree/HEAD/python).
+- **The original network:** on an NVIDIA GPU the commands run it with faster kernels, and a grey level can round differently. `--plain`
+  runs it as it was published.
 - **Layer order:** V5 finds it by itself. When it is not sure it saves both readings, so you can keep the one that shows letters.
 
 ### Get the best reading out of your sheet
@@ -107,6 +109,12 @@ And on a 2.4 µm scan:
 reader-v5 read-tifxyz --tifxyz my_segment/ --zarr https://.../scan.zarr --ckpt reader-v5.pt --out best.png \
   --direction forward --level 1 --scale 0.625 --view 1 1.5 --passes 4
 ```
+
+### Use it from Python
+
+`load_reader("reader-v5.pt", device)` gives the plain PyTorch network in float32, which can be trained further after `.train()`.
+`load_reader("reader-v5.pt", "cuda", fast=True)` is what the commands use: it swaps in the faster kernels and half precision, and that
+model only reads.
 
 Tables for every test page and the settings of the pictures are in [BENCHMARKS.md](BENCHMARKS.md).
 
