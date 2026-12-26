@@ -105,7 +105,7 @@ class _Res3D(nn.Module):
         )
 
     def forward(self, x):
-        return x + self.net(x)
+        return self.net(x).add_(x)
 
 
 class _Res2D(nn.Module):
@@ -117,7 +117,7 @@ class _Res2D(nn.Module):
         )
 
     def forward(self, x):
-        return x + self.net(x)
+        return self.net(x).add_(x)
 
 
 class _Wide2D(nn.Module):
@@ -134,6 +134,14 @@ class _Wide2D(nn.Module):
 
     def forward(self, x):
         return x + self.gamma * self.pw2(self.act(self.pw1(self.norm(self.dw(x)))))
+
+
+def depth_stats(m: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+    """Mean and variance of the chosen depth, its roughness and its slope."""
+    r = (m - F.avg_pool2d(m, 5, 1, 2)).abs()
+    dx = F.pad(m[..., 1:] - m[..., :-1], (0, 1, 0, 0))
+    dy = F.pad(m[:, :, 1:] - m[:, :, :-1], (0, 0, 0, 1))
+    return torch.cat([m, v, r, torch.sqrt(dx * dx + dy * dy + 1e-6)], 1)
 
 
 class DepthPool(nn.Module):
@@ -158,10 +166,7 @@ class DepthPool(nn.Module):
         out = self.proj(torch.cat([picked, x.max(2).values], 1))
         m = (a * z).sum(2)
         v = (a * (z - m.unsqueeze(2)) ** 2).sum(2)
-        r = (m - F.avg_pool2d(m, 5, 1, 2)).abs()
-        dx = F.pad(m[..., 1:] - m[..., :-1], (0, 1, 0, 0))
-        dy = F.pad(m[:, :, 1:] - m[:, :, :-1], (0, 0, 0, 1))
-        return out + self.stats(torch.cat([m, v, r, torch.sqrt(dx * dx + dy * dy + 1e-6)], 1).to(x.dtype))
+        return out + self.stats(depth_stats(m, v).to(x.dtype))
 
 
 class _Up2D(nn.Module):
@@ -203,6 +208,7 @@ class VolumetricReader(nn.Module):
     def forward(self, x):
         f1 = self.stem3d(x)
         f2 = self.enc2(self.down2(f1))
+        f1 = self.zpool1(f1)        # pooled early, so that the large 3D map does not stay in memory
         f3 = self.enc3(self.down3(f2))
         f4 = self.enc4(self.down4(f3))
         s5 = self.enc5_2d(self.down5(f4).squeeze(2))
@@ -210,7 +216,7 @@ class VolumetricReader(nn.Module):
         y = self.dec4(y, self.zpool4(f4))
         y = self.dec3(y, self.zpool3(f3))
         y = self.dec2(y, self.zpool2(f2))
-        return self.head(self.dec1(y, self.zpool1(f1)))
+        return self.head(self.dec1(y, f1))
 
 
 # --------------------------------------------------------------------------- planar reader (the Reader V3 architecture)
@@ -354,10 +360,30 @@ class ReaderV5(nn.Module):
         return 0.5 * (self.focus_volumetric.offset_and_side(x)[1].float() + self.focus_planar.offset_and_side(x)[1].float())
 
 
-def load_reader(path: str | Path, device: str = "cuda") -> ReaderV5:
+def load_reader(path: str | Path, device: str = "cuda", fast: bool = True) -> ReaderV5:
+    """Load a checkpoint; fast=True uses the fused CUDA kernels when possible, fast=False gives the trainable plain network."""
     ck = torch.load(str(path), map_location="cpu", weights_only=True)
     if ck.get("format") != "reader-v5":
         raise ValueError(f"{path} is not a Reader V5 checkpoint")
-    model = ReaderV5(ck["w_volumetric"], ck["w_plain"])
-    model.load_state_dict(ck["state_dict"], strict=True)
-    return model.float().eval().to(device)
+
+    def build() -> ReaderV5:
+        m = ReaderV5(ck["w_volumetric"], ck["w_plain"])
+        m.load_state_dict(ck["state_dict"], strict=True)
+        return m.float().eval().to(device)
+
+    model = build()
+    if (
+        fast
+        and str(device).startswith("cuda")
+        and not torch.version.hip
+        and torch.cuda.get_device_properties(device).major >= 7
+        and torch.device(device).index in (None, torch.cuda.current_device())
+    ):
+        from .fast import accelerate
+
+        try:
+            accelerate(model)
+        except Exception as e:      # an older PyTorch or no NVRTC: the plain network reads the same, only slower
+            print(f"reading without the faster kernels ({type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''})")
+            model = build()
+    return model

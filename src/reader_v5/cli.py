@@ -261,6 +261,8 @@ def main(argv: list[str] | None = None) -> None:
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
         if args.device == "cpu":
             print("PyTorch sees no GPU, reading on the CPU. This is slow; see pytorch.org for the CUDA build.")
+    if args.device.startswith("cuda:"):
+        torch.cuda.set_device(args.device)      # the kernels are compiled for the current GPU
     args.run(args)
 
 
