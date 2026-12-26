@@ -138,7 +138,7 @@ def read_slab(model: ReaderV5, stack: np.ndarray, *, reverse: bool = False, pass
     views = {1: [(0, False)], 4: [(0, False), (1, False), (0, True), (1, True)], 8: [(k, m) for m in (False, True) for k in range(4)]}[passes]
     inks, offs = [], []
     for k, mirror in views:
-        v = np.ascontiguousarray(np.rot90(s[:, :, ::-1] if mirror else s, k, axes=(1, 2)))
+        v = np.ascontiguousarray(np.rot90(s[:, :, ::-1] if mirror else s, k, axes=(1, 2))) if k or mirror else s      # reversed layers need no copy, 21 bytes a pixel
         for out, m in zip((inks, offs), _read_once(model, v, overlap, batch_size, device)):
             m = np.rot90(m, -k)
             out.append(np.ascontiguousarray(m[:, ::-1] if mirror else m))
@@ -149,7 +149,7 @@ def read_slab(model: ReaderV5, stack: np.ndarray, *, reverse: bool = False, pass
 
 
 @torch.inference_mode()
-def find_direction(model: ReaderV5, stack: np.ndarray, *, samples: int = 12, device: str = "cuda") -> tuple[bool, float, float]:
+def find_direction(model: ReaderV5, stack: np.ndarray, *, samples: int = 12, batch_size: int = 6, device: str = "cuda") -> tuple[bool, float, float]:
     """Which way round to read the layers. Returns (reverse, score forward, score reverse) from a few tiles across the page."""
     s = centre_layers(stack)
     pad = ((0, 0), (0, max(0, TILE - s.shape[1])), (0, max(0, TILE - s.shape[2])))
@@ -161,7 +161,10 @@ def find_direction(model: ReaderV5, stack: np.ndarray, *, samples: int = 12, dev
         return False, 0.5, 0.5
     score = []
     for flip in (1, -1):
-        x = _unpack(_pack([t[::flip] for t in tiles], device), device)
-        with _amp(device):
-            score.append(float(torch.sigmoid(model.side(x)).mean()))
+        side = []
+        for i in range(0, len(tiles), batch_size):
+            x = _unpack(_pack([t[::flip] for t in tiles[i : i + batch_size]], device), device)
+            with _amp(device):
+                side.append(torch.sigmoid(model.side(x)))
+        score.append(float(torch.cat(side).mean()))
     return score[1] > score[0], score[0], score[1]

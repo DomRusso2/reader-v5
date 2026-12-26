@@ -148,7 +148,7 @@ def read(args, stacks: dict[float, np.ndarray], ok: np.ndarray | None) -> dict[b
     shape = next(iter(stacks.values())).shape
     scaled = {v: rescale(s, args.voxel_um, args.scale) for v, s in stacks.items()}
     if args.direction == "auto":
-        rev, f, r = find_direction(model, next(iter(scaled.values())), device=args.device)
+        rev, f, r = find_direction(model, next(iter(scaled.values())), batch_size=args.batch_size, device=args.device)
         if abs(f - r) >= SURE:
             print(f"layer order: {'reverse' if rev else 'forward'} (forward {f:.2f}, reverse {r:.2f})")
             todo = [rev]

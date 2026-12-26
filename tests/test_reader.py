@@ -222,3 +222,30 @@ def test_a_dropped_connection_is_tried_again(monkeypatch):
 
     with pytest.raises(ConnectionError):
         cli.load_box(Dead(), (0, 0, 0), (5, 5, 5))
+
+
+def test_the_reverse_reading_takes_no_copy_of_the_page(monkeypatch):
+    from reader_v5 import infer
+    stack = np.random.default_rng(3).integers(0, 255, (LAYERS, 40, 50), np.uint8)
+    seen = []
+    monkeypatch.setattr(infer, "_read_once", lambda model, page, *a: seen.append(page) or (page[0].astype(np.float32),) * 2)
+    for reverse in (False, True):
+        infer.read_slab(None, stack, reverse=reverse)
+        assert np.shares_memory(seen[-1], stack) and np.array_equal(seen[-1], stack[::-1] if reverse else stack)
+
+
+@pytest.mark.parametrize("size", [1, 2, 4, 9])
+def test_the_layer_order_is_found_in_batches_of_the_chosen_size(monkeypatch, size):
+    from reader_v5 import infer
+    monkeypatch.setattr(infer, "TILE", 32)
+    seen = []
+
+    class Model:
+        def side(self, x):
+            seen.append(len(x))
+            return x[:, 0, 0].mean((1, 2))
+
+    stack = np.random.default_rng(8).integers(1, 255, (LAYERS, 96, 96), np.uint8)
+    got = infer.find_direction(Model(), stack, batch_size=size, device="cpu")
+    assert max(seen) <= size and sum(seen) == 18
+    assert got == pytest.approx(infer.find_direction(Model(), stack, batch_size=100, device="cpu"))
