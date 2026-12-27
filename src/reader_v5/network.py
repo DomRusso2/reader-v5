@@ -349,10 +349,11 @@ class ReaderV5(nn.Module):
         """x: (B, 1, 21, H, W), normalised, H and W multiples of 32. Returns ink logits and the focus offset in layers."""
         if x.shape[2] != LAYERS:
             raise ValueError(f"Reader V5 needs {LAYERS} layers, got {x.shape[2]}")
+        focused, dz_p, _ = self.focus_planar(x)
+        planar = self.planar(focused)       # first, because its 17 layers need the largest blocks of memory: PyTorch reuses them for the 16 layers below
         focused, dz_v, _ = self.focus_volumetric(x)
         v = self.w_plain * self.volumetric(x[:, :, 2:18]) + (1 - self.w_plain) * self.volumetric(focused)
-        focused, dz_p, _ = self.focus_planar(x)
-        ink = self.w_volumetric * v + (1 - self.w_volumetric) * self.planar(focused)
+        ink = self.w_volumetric * v + (1 - self.w_volumetric) * planar
         return ink, 0.5 * (dz_v + dz_p)
 
     def side(self, x: torch.Tensor) -> torch.Tensor:
