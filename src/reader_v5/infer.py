@@ -10,7 +10,7 @@ import torch
 from .network import LAYERS, ReaderV5
 
 TILE = 384
-BATCH = 3      # tiles read at once; 6 is a few percent faster and takes 1.7 times the card memory
+BATCH = 3      # tiles read at once; 6 takes 1.7 times the card memory, and was 3% faster on one card and 3% slower on another
 
 
 def _scaling(patch: np.ndarray) -> tuple:
