@@ -51,7 +51,8 @@ hf download domenicor046/reader-v5 reader-v5.pt --local-dir .
 ```
 
 For the GPU, install the CUDA build of [PyTorch](https://pytorch.org/get-started/locally/) first (on Windows plain `pip` brings the
-CPU build). A GPU with 8 GB is enough; with `--batch-size 2` it also runs on 4 GB.
+CPU build). It reads 3 tiles at once and PyTorch then reserves about 1 GB on the card. `--batch-size 2` takes
+about 0.8 GB and a little more time.
 
 Read a surface volume you already rendered:
 

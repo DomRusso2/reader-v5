@@ -14,7 +14,7 @@ import tifffile
 import torch
 import zarr
 
-from .infer import find_direction, read_slab
+from .infer import BATCH, find_direction, read_slab
 from .network import LAYERS, load_reader
 
 BASE_UM = 8.64
@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--passes", type=int, default=1, choices=[1, 4, 8], help="also read turned and mirrored copies")
         p.add_argument("--overlap", type=float, default=0.5)
         p.add_argument("--plain", action="store_true", help="read with the network as it was published, without the faster CUDA kernels")
-        p.add_argument("--batch-size", type=int, default=6)
+        p.add_argument("--batch-size", type=int, default=BATCH, help=f"tiles read at once; fewer need less card memory, 1 is much slower (default: {BATCH})")
         p.add_argument("--device", help="cuda or cpu (default: the GPU when PyTorch sees one)")
         p.add_argument("--save-offset", action="store_true", help="also save the auto-focus offset map, in layers of the volume (read-sv) or voxels of the scan (read-tifxyz)")
     args = ap.parse_args(argv)

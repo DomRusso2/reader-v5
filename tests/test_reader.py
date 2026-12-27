@@ -1,4 +1,5 @@
 """Fast checks on the CPU, without the checkpoint."""
+import inspect
 import json
 
 import numpy as np
@@ -7,7 +8,7 @@ import tifffile
 import torch
 import zarr
 
-from reader_v5 import cli
+from reader_v5 import cli, infer
 from reader_v5.infer import centre_layers, normalise
 from reader_v5.network import LAYERS, AutoFocus, ReaderV5
 
@@ -249,3 +250,15 @@ def test_the_layer_order_is_found_in_batches_of_the_chosen_size(monkeypatch, siz
     got = infer.find_direction(Model(), stack, batch_size=size, device="cpu")
     assert max(seen) <= size and sum(seen) == 18
     assert got == pytest.approx(infer.find_direction(Model(), stack, batch_size=100, device="cpu"))
+
+
+def test_every_way_in_reads_the_same_number_of_tiles_at_once(monkeypatch):
+    """The command line and the Python function share one default."""
+    seen = []
+    for name in ("read_sv", "read_tifxyz"):
+        monkeypatch.setattr(cli, name, lambda args: seen.append(args.batch_size))
+    for cmd in (["read-sv", "--sv", "s"], ["read-tifxyz", "--tifxyz", "t", "--zarr", "z"]):
+        cli.main([*cmd, "--ckpt", "c", "--out", "o", "--device", "cpu"])
+    assert seen == [infer.BATCH] * 2 == [3, 3]
+    for f in (infer.read_slab, infer.find_direction):
+        assert inspect.signature(f).parameters["batch_size"].default == infer.BATCH

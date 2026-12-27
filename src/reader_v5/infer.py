@@ -10,6 +10,7 @@ import torch
 from .network import LAYERS, ReaderV5
 
 TILE = 384
+BATCH = 3      # tiles read at once; 6 is a few percent faster and takes 1.7 times the card memory
 
 
 def _scaling(patch: np.ndarray) -> tuple:
@@ -129,7 +130,7 @@ def _read_once(model: ReaderV5, stack: np.ndarray, overlap: float, batch_size: i
 
 
 def read_slab(model: ReaderV5, stack: np.ndarray, *, reverse: bool = False, passes: int = 1, overlap: float = 0.5,
-              batch_size: int = 6, device: str = "cuda") -> tuple[np.ndarray, np.ndarray]:
+              batch_size: int = BATCH, device: str = "cuda") -> tuple[np.ndarray, np.ndarray]:
     """Read a (layers, H, W) stack. Returns the ink map (0 to 1) and the focus offset in layers.
 
     passes=4 or 8 also reads turned and mirrored copies and keeps the consensus.
@@ -149,7 +150,7 @@ def read_slab(model: ReaderV5, stack: np.ndarray, *, reverse: bool = False, pass
 
 
 @torch.inference_mode()
-def find_direction(model: ReaderV5, stack: np.ndarray, *, samples: int = 12, batch_size: int = 6, device: str = "cuda") -> tuple[bool, float, float]:
+def find_direction(model: ReaderV5, stack: np.ndarray, *, samples: int = 12, batch_size: int = BATCH, device: str = "cuda") -> tuple[bool, float, float]:
     """Which way round to read the layers. Returns (reverse, score forward, score reverse) from a few tiles across the page."""
     s = centre_layers(stack)
     pad = ((0, 0), (0, max(0, TILE - s.shape[1])), (0, max(0, TILE - s.shape[2])))
