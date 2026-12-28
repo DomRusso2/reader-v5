@@ -1,4 +1,5 @@
 """Fast checks on the CPU, without the checkpoint."""
+import inspect
 import json
 
 import numpy as np
@@ -7,7 +8,7 @@ import tifffile
 import torch
 import zarr
 
-from reader_v5 import cli
+from reader_v5 import cli, infer
 from reader_v5.infer import centre_layers, normalise
 from reader_v5.network import LAYERS, AutoFocus, ReaderV5
 
@@ -222,3 +223,42 @@ def test_a_dropped_connection_is_tried_again(monkeypatch):
 
     with pytest.raises(ConnectionError):
         cli.load_box(Dead(), (0, 0, 0), (5, 5, 5))
+
+
+def test_the_reverse_reading_takes_no_copy_of_the_page(monkeypatch):
+    from reader_v5 import infer
+    stack = np.random.default_rng(3).integers(0, 255, (LAYERS, 40, 50), np.uint8)
+    seen = []
+    monkeypatch.setattr(infer, "_read_once", lambda model, page, *a: seen.append(page) or (page[0].astype(np.float32),) * 2)
+    for reverse in (False, True):
+        infer.read_slab(None, stack, reverse=reverse)
+        assert np.shares_memory(seen[-1], stack) and np.array_equal(seen[-1], stack[::-1] if reverse else stack)
+
+
+@pytest.mark.parametrize("size", [1, 2, 4, 9])
+def test_the_layer_order_is_found_in_batches_of_the_chosen_size(monkeypatch, size):
+    from reader_v5 import infer
+    monkeypatch.setattr(infer, "TILE", 32)
+    seen = []
+
+    class Model:
+        def side(self, x):
+            seen.append(len(x))
+            return x[:, 0, 0].mean((1, 2))
+
+    stack = np.random.default_rng(8).integers(1, 255, (LAYERS, 96, 96), np.uint8)
+    got = infer.find_direction(Model(), stack, batch_size=size, device="cpu")
+    assert max(seen) <= size and sum(seen) == 18
+    assert got == pytest.approx(infer.find_direction(Model(), stack, batch_size=100, device="cpu"))
+
+
+def test_every_way_in_reads_the_same_number_of_tiles_at_once(monkeypatch):
+    """The command line and the Python function share one default."""
+    seen = []
+    for name in ("read_sv", "read_tifxyz"):
+        monkeypatch.setattr(cli, name, lambda args: seen.append(args.batch_size))
+    for cmd in (["read-sv", "--sv", "s"], ["read-tifxyz", "--tifxyz", "t", "--zarr", "z"]):
+        cli.main([*cmd, "--ckpt", "c", "--out", "o", "--device", "cpu"])
+    assert seen == [infer.BATCH] * 2 == [3, 3]
+    for f in (infer.read_slab, infer.find_direction):
+        assert inspect.signature(f).parameters["batch_size"].default == infer.BATCH

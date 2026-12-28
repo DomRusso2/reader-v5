@@ -51,7 +51,8 @@ hf download domenicor046/reader-v5 reader-v5.pt --local-dir .
 ```
 
 For the GPU, install the CUDA build of [PyTorch](https://pytorch.org/get-started/locally/) first (on Windows plain `pip` brings the
-CPU build). A GPU with 8 GB is enough; with `--batch-size 2` it also runs on 4 GB.
+CPU build). It reads 3 tiles at once and PyTorch then reserves about 1 GB on the card. `--batch-size 2` takes
+about 0.8 GB and a little more time.
 
 Read a surface volume you already rendered:
 
@@ -68,6 +69,8 @@ reader-v5 read-tifxyz --tifxyz my_segment/ --zarr https://.../scan.zarr --ckpt r
 - **Scans:** made for 8 to 9.4 µm scans. On a 2.4 µm scan add `--level 2`, which reads its 9.6 µm level.
 - **Compressed scans:** the [volcomp copies](https://dl.ash2txt.org/community-uploads/forrest/volcomp/) by Forrest need the
   `volcomp-zarr` package from [volume-compressor](https://github.com/SuperOptimizer/volume-compressor/tree/HEAD/python).
+- **The original network:** on an NVIDIA GPU the commands run it with faster kernels, and a grey level can round differently. `--plain`
+  runs it as it was published.
 - **Layer order:** V5 finds it by itself. When it is not sure it saves both readings, so you can keep the one that shows letters.
 
 ### Get the best reading out of your sheet
@@ -107,6 +110,12 @@ And on a 2.4 µm scan:
 reader-v5 read-tifxyz --tifxyz my_segment/ --zarr https://.../scan.zarr --ckpt reader-v5.pt --out best.png \
   --direction forward --level 1 --scale 0.625 --view 1 1.5 --passes 4
 ```
+
+### Use it from Python
+
+`load_reader("reader-v5.pt", device)` gives the plain PyTorch network in float32, which can be trained further after `.train()`.
+`load_reader("reader-v5.pt", "cuda", fast=True)` is what the commands use: it swaps in the faster kernels and half precision, and that
+model only reads.
 
 Tables for every test page and the settings of the pictures are in [BENCHMARKS.md](BENCHMARKS.md).
 

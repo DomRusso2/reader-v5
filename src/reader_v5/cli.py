@@ -14,7 +14,7 @@ import tifffile
 import torch
 import zarr
 
-from .infer import find_direction, read_slab
+from .infer import BATCH, find_direction, read_slab
 from .network import LAYERS, load_reader
 
 BASE_UM = 8.64
@@ -144,11 +144,11 @@ def read(args, stacks: dict[float, np.ndarray], ok: np.ndarray | None) -> dict[b
     """Read, save the map(s), and return the focus offsets for each direction that was read.
     stacks: one 21-layer stack per depth view; several views are averaged into one map."""
     t = time.time()
-    model = load_reader(args.ckpt, args.device)
+    model = load_reader(args.ckpt, args.device, not args.plain)
     shape = next(iter(stacks.values())).shape
     scaled = {v: rescale(s, args.voxel_um, args.scale) for v, s in stacks.items()}
     if args.direction == "auto":
-        rev, f, r = find_direction(model, next(iter(scaled.values())), device=args.device)
+        rev, f, r = find_direction(model, next(iter(scaled.values())), batch_size=args.batch_size, device=args.device)
         if abs(f - r) >= SURE:
             print(f"layer order: {'reverse' if rev else 'forward'} (forward {f:.2f}, reverse {r:.2f})")
             todo = [rev]
@@ -253,7 +253,8 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--scale", type=positive, default=1.0, help="read the page larger or smaller; 1.2 can separate soft letters better")
         p.add_argument("--passes", type=int, default=1, choices=[1, 4, 8], help="also read turned and mirrored copies")
         p.add_argument("--overlap", type=float, default=0.5)
-        p.add_argument("--batch-size", type=int, default=6)
+        p.add_argument("--plain", action="store_true", help="read with the network as it was published, without the faster CUDA kernels")
+        p.add_argument("--batch-size", type=int, default=BATCH, help=f"tiles read at once; fewer need less card memory, 1 is much slower (default: {BATCH})")
         p.add_argument("--device", help="cuda or cpu (default: the GPU when PyTorch sees one)")
         p.add_argument("--save-offset", action="store_true", help="also save the auto-focus offset map, in layers of the volume (read-sv) or voxels of the scan (read-tifxyz)")
     args = ap.parse_args(argv)
@@ -261,6 +262,8 @@ def main(argv: list[str] | None = None) -> None:
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
         if args.device == "cpu":
             print("PyTorch sees no GPU, reading on the CPU. This is slow; see pytorch.org for the CUDA build.")
+    if args.device.startswith("cuda:"):
+        torch.cuda.set_device(args.device)      # the kernels are compiled for the current GPU
     args.run(args)
 
 
