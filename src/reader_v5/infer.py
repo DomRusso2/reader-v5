@@ -4,16 +4,73 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 
+import cv2
 import numpy as np
 import torch
 
 from .network import LAYERS, ReaderV5
 
 TILE = 384
+_UINT8_BINS_F64 = np.arange(256, dtype=np.float32).astype(np.float64)
 
 
 def normalise(patch: np.ndarray) -> np.ndarray:
     """Clip to the 1st and 99th percentile, centre on the median, scale by the MAD. Empty voxels (0) stay 0 and do not count."""
+    if patch.dtype == np.uint8 and patch.size > 0 and patch.ndim >= 2:
+        counts = np.bincount(patch.reshape(-1)[::23], minlength=256)
+        nz = int(counts[1:].sum())
+        masked = nz >= 64
+        if masked:
+            q_counts = counts.copy()
+            q_counts[0] = 0
+            total = nz
+        else:
+            q_counts = counts
+            total = int(counts.sum())
+        if total > 0:
+            cdf = np.cumsum(q_counts, dtype=np.int64)
+
+            def _pct(p: float) -> float:
+                idx = (total - 1) * (p / 100.0)
+                i0 = int(np.floor(idx))
+                i1 = min(i0 + 1, total - 1)
+                t = idx - i0
+                v0 = float(_UINT8_BINS_F64[int(np.searchsorted(cdf, i0 + 1, side="left"))])
+                v1 = float(_UINT8_BINS_F64[int(np.searchsorted(cdf, i1 + 1, side="left"))])
+                return v1 - (v1 - v0) * (1.0 - t) if t >= 0.5 else v0 + (v1 - v0) * t
+
+            lo, hi = _pct(1.0), _pct(99.0)
+            clipped = np.clip(_UINT8_BINS_F64, lo, hi)
+            half = total // 2
+            if total % 2 == 1:
+                med = float(clipped[int(np.searchsorted(cdf, half + 1, side="left"))])
+            else:
+                m0 = float(clipped[int(np.searchsorted(cdf, half, side="left"))])
+                m1 = float(clipped[int(np.searchsorted(cdf, half + 1, side="left"))])
+                med = 0.5 * (m0 + m1)
+
+            abs_dev = np.abs(clipped - med)
+            order = np.argsort(abs_dev, kind="stable")
+            dev_cdf = np.cumsum(q_counts[order], dtype=np.int64)
+            if total % 2 == 1:
+                mad = float(abs_dev[order[int(np.searchsorted(dev_cdf, half + 1, side="left"))]])
+            else:
+                d0 = float(abs_dev[order[int(np.searchsorted(dev_cdf, half, side="left"))]])
+                d1 = float(abs_dev[order[int(np.searchsorted(dev_cdf, half + 1, side="left"))]])
+                mad = 0.5 * (d0 + d1)
+
+            scale = 1.4826 * mad
+            if not (scale > 1e-6):
+                mean = float((clipped * q_counts).sum() / total)
+                diff = clipped - mean
+                var = float((diff * diff * q_counts).sum() / total)
+                scale = max(float(np.sqrt(var)), 1.0)
+
+            lut = ((clipped - med) / scale).astype(np.float32)
+            if masked:
+                lut[0] = np.float32(0.0)
+            return cv2.LUT(patch.reshape(-1, patch.shape[-1]), lut).reshape(patch.shape)
+
     a = patch.astype(np.float32)
     s = a.reshape(-1)[::23]
     filled = s[s > 0]

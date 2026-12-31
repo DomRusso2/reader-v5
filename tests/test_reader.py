@@ -43,6 +43,30 @@ def test_empty_voxels_do_not_count():
     assert np.abs(n[:, :16]).max() == 0 and abs(np.median(n[:, 16:])) < 0.05
 
 
+def test_uint8_normalise_matches_float32_exactly():
+    rng = np.random.default_rng(0)
+
+    # 21x384x384 zero-masked tile
+    masked_tile = rng.normal(120, 15, (LAYERS, 384, 384)).clip(1, 255).astype(np.uint8)
+    masked_tile[:, :96] = 0
+
+    # < 64 nonzero voxels in the strided sample
+    sparse = np.zeros((LAYERS, 64, 64), dtype=np.uint8)
+    sparse.reshape(-1)[::23][:40] = rng.integers(1, 256, 40, dtype=np.uint8)
+
+    # All-zero patch
+    zeros = np.zeros((LAYERS, 64, 64), dtype=np.uint8)
+
+    # Constant nonzero patch (MAD == 0)
+    const = np.full((LAYERS, 64, 64), 123, dtype=np.uint8)
+
+    # All-256 grey-level ramp
+    ramp = np.arange(256, dtype=np.uint8).reshape(16, 16)
+
+    for case in (masked_tile, sparse, zeros, const, ramp):
+        assert np.array_equal(normalise(case), normalise(case.astype(np.float32)))
+
+
 def test_uint16_volumes_keep_their_grey_values():
     a = np.array([0, 256, 65535], np.uint16)
     assert cli.to_u8(a).tolist() == [0, 1, 255]
