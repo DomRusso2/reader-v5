@@ -62,6 +62,14 @@ def test_load_mesh_mask_png_bgra(tmp_path):
     assert np.array_equal(ok, np.array([[True, False, False], [True, False, True]]))
 
 
+def test_load_mesh_ignores_a_mask_png_of_another_size(tmp_path, capsys):
+    mesh = tmp_path / "mesh_size"
+    _write_mesh(mesh, shape=(4, 5))
+    assert cv2.imwrite(str(mesh / "mask.png"), np.zeros((80, 100), np.uint8))
+    _, ok, _ = cli.load_mesh(mesh)
+    assert ok.all() and "not used" in capsys.readouterr().out
+
+
 def test_load_mesh_mask_png_unreadable(tmp_path):
     mesh = tmp_path / "mesh_bad"
     _write_mesh(mesh, shape=(2, 2))

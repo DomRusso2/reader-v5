@@ -70,7 +70,10 @@ def load_mesh(folder: Path) -> tuple[np.ndarray, np.ndarray, dict]:
         m = cv2.imread(str(folder / "mask.png"), cv2.IMREAD_UNCHANGED)
         if m is None:
             raise SystemExit(f"could not read {folder / 'mask.png'}")
-        ok &= ((m[..., :-1] > 0).any(-1) & (m[..., -1] > 0) if m.shape[-1] in (2, 4) else (m > 0).any(-1)) if m.ndim == 3 else m > 0
+        if m.shape[:2] != ok.shape:
+            print(f"warning: mask.png is {m.shape[1]} x {m.shape[0]}, the mesh is {ok.shape[1]} x {ok.shape[0]}: not used")
+        else:
+            ok &= ((m[..., :-1] > 0).any(-1) & (m[..., -1] > 0) if m.shape[-1] in (2, 4) else (m > 0).any(-1)) if m.ndim == 3 else m > 0
     return zyx, ok, meta
 
 
