@@ -344,10 +344,10 @@ class ReaderV5(nn.Module):
         if x.shape[2] != LAYERS:
             raise ValueError(f"Reader V5 needs {LAYERS} layers, got {x.shape[2]}")
         focused, dz_v, _ = self.focus_volumetric(x)
-        v = self.w_plain * self.volumetric(x[:, :, 2:18]) + (1 - self.w_plain) * self.volumetric(focused)
+        v = self.w_plain * self.volumetric(x[:, :, 2:18]).float() + (1 - self.w_plain) * self.volumetric(focused).float()
         focused, dz_p, _ = self.focus_planar(x)
-        ink = self.w_volumetric * v + (1 - self.w_volumetric) * self.planar(focused)
-        return ink, 0.5 * (dz_v + dz_p)
+        ink = self.w_volumetric * v + (1 - self.w_volumetric) * self.planar(focused).float()
+        return ink, 0.5 * (dz_v.float() + dz_p.float())
 
     def side(self, x: torch.Tensor) -> torch.Tensor:
         """Logit for 'the recto faces up' for each patch."""
