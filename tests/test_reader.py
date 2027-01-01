@@ -1,6 +1,7 @@
 """Fast checks on the CPU, without the checkpoint."""
 import json
 
+import cv2
 import numpy as np
 import pytest
 import tifffile
@@ -222,3 +223,31 @@ def test_a_dropped_connection_is_tried_again(monkeypatch):
 
     with pytest.raises(ConnectionError):
         cli.load_box(Dead(), (0, 0, 0), (5, 5, 5))
+
+
+def test_a_sheet_that_lies_askew(tmp_path, monkeypatch):
+    """Turned by 37 degrees against z: the reading sees it level, and the map still fits the mesh."""
+    z = np.arange(200, dtype=np.float32)[:, None, None]
+    zarr.save_array(str(tmp_path / "ct.zarr"), np.broadcast_to(127 + 90 * np.sin(z / 9), (200, 200, 60)).astype(np.uint8))
+    a, (r, c) = np.radians(37), np.mgrid[:26, :30].astype(np.float32) * 4
+    mesh = tmp_path / "askew"
+    mesh.mkdir()
+    for k, v in {"x": np.full_like(r, 30), "y": 90 - r * np.sin(a) + c * np.cos(a), "z": 40 + r * np.cos(a) + c * np.sin(a)}.items():
+        tifffile.imwrite(mesh / f"{k}.tif", v.astype(np.float32))
+    (mesh / "meta.json").write_text(json.dumps({"scale": [0.25, 0.25]}))
+    assert cli.lean(*cli.load_mesh(mesh)[:2]) == pytest.approx(37, abs=0.1)
+    seen = []
+
+    def fake(model, stack, **k):
+        seen.append(stack[LAYERS // 2])
+        return stack[LAYERS // 2].astype(np.float32) / 255, np.zeros(stack.shape[1:], np.float32)
+
+    monkeypatch.setattr(cli, "load", lambda ckpt, device: (None, "cpu"))
+    monkeypatch.setattr(cli, "read_slab", fake)
+    run = ["read-tifxyz", "--tifxyz", str(mesh), "--zarr", str(tmp_path / "ct.zarr"), "--ckpt", "x.pt", "--direction", "forward", "--device", "cpu", "--out"]
+    cli.main([*run, str(tmp_path / "plain.png")])
+    cli.main([*run, str(tmp_path / "turned.png"), "--upright"])
+    assert max(np.ptp(row[row > 0]) for row in seen[1] if (row > 0).any()) <= 2 < np.ptp(seen[0][50])                # level stripes
+    plain, turned = (cv2.imread(str(tmp_path / f"{n}.png"), cv2.IMREAD_GRAYSCALE).astype(int) for n in ("plain", "turned"))
+    assert plain.shape == turned.shape and np.abs(plain - turned)[8:-8, 8:-8].max() <= 4
+    assert (tmp_path / "turned_upright.png").exists() and not (tmp_path / "plain_upright.png").exists()

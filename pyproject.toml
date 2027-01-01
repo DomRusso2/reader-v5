@@ -24,6 +24,8 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+openvino = ["openvino", "onnx"]                  # processors, Intel graphics
+directml = ["onnxruntime-directml", "onnx"]      # graphics cards under Windows
 
 [project.scripts]
 reader-v5 = "reader_v5.cli:main"
