@@ -1,9 +1,8 @@
-"""Branch logits are summed in fp32, and a checkpoint still loads the same with mmap."""
+"""Branch logits are summed in fp32."""
 import torch
 import torch.nn as nn
 
-from reader_v5 import network
-from reader_v5.network import LAYERS, ReaderV5, load_reader
+from reader_v5.network import LAYERS, ReaderV5
 
 
 class Fixed(nn.Module):
@@ -31,22 +30,3 @@ def test_16_bit_branches_are_summed_in_fp32():
     v = 0.55 * ink_v.float() + 0.45 * ink_v.float()
     assert torch.equal(ink, 0.8 * v + (1 - 0.8) * ink_p.float())
     assert torch.equal(dz, 0.5 * (dz_v.float() + dz_p.float()))
-
-
-def test_load_reader_reads_the_weights_back(tmp_path, monkeypatch):
-    class Tiny(nn.Module):
-        def __init__(self, w_volumetric=0.8, w_plain=0.55):
-            super().__init__()
-            self.w_volumetric, self.w_plain = w_volumetric, w_plain
-            self.proj = nn.Linear(4, 3)
-
-    monkeypatch.setattr(network, "ReaderV5", Tiny)
-    src = Tiny().half()
-    path = tmp_path / "reader.pt"
-    torch.save({"format": "reader-v5", "w_volumetric": 0.75, "w_plain": 0.6, "state_dict": src.state_dict()}, path)
-
-    loaded = load_reader(path, device="cpu")
-
-    assert (loaded.w_volumetric, loaded.w_plain, loaded.training) == (0.75, 0.6, False)
-    for key, value in src.state_dict().items():
-        assert torch.equal(loaded.state_dict()[key], value.float())

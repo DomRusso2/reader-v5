@@ -4,7 +4,6 @@ Input is a stack of 21 layers along the surface normal, with the surface on the 
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import torch
@@ -356,11 +355,7 @@ class ReaderV5(nn.Module):
 
 
 def load_reader(path: str | Path, device: str = "cuda") -> ReaderV5:
-    ckpt_path = os.fspath(path)
-    try:
-        ck = torch.load(ckpt_path, map_location="cpu", weights_only=True, mmap=True)
-    except RuntimeError:
-        ck = torch.load(ckpt_path, map_location="cpu", weights_only=True, mmap=False)
+    ck = torch.load(str(path), map_location="cpu", weights_only=True)
     if ck.get("format") != "reader-v5":
         raise ValueError(f"{path} is not a Reader V5 checkpoint")
     model = ReaderV5(ck["w_volumetric"], ck["w_plain"])
