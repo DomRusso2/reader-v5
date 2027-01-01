@@ -118,6 +118,12 @@ most 4 grey levels off. The map of the 8-bit file differs by 1 grey level on ave
 PHerc1447, PHerc0139 and PHerc0009B it finds them nearly as well: mean AUC 0.889 against 0.890, on the page with the largest loss
 0.818 against 0.827. `tools/make_int8.py` made it from ten other public pages, without any labels.
 
+**Others have done parts of this too.** [cpu-ink](https://github.com/ShadowKingYT444/cpu-ink) by ShadowKingYT444 runs V5 on normal processors with
+OpenVINO and its own 8-bit version, tested on 33 pages with labels. [sheetstream](https://github.com/ricardokraft11/sheetstream) by
+ricardokraft11 goes through many sheets and fetches every piece of the scan only once. [inkarc](https://github.com/TheSongfeng/inkarc) by
+TheSongfeng runs two other ink readers on Intel graphics. New here are Intel graphics and DirectML for V5, reading askew sheets upright, and
+the rows.
+
 ### Read a whole folder of sheets
 
 `read-folder` goes through many meshes by itself, the largest first. On two processor cores and with the 8-bit file, sheets of 10 and 11 cm²
@@ -139,6 +145,14 @@ reader-v5 read-folder --folder clean_on_20261223_scan/ --zarr https://vesuvius-c
   0.024 in AUC, 0.017 on average. So `read-folder` turns such a sheet before it samples the scan, until the long axis of the scroll points
   down. The map still fits the mesh, and `..._upright.png` is the one to look at. `--no-upright` switches it off, `read-tifxyz` does it
   with `--upright`.
+- **It says if there is writing.** Writing stands in rows, so a map fits to itself again when it is moved down by one, two or three rows.
+  Stains, fibres and cracks don't do that. After every sheet `read-folder` adds up all sheets, and the page says if there are rows, every
+  how many mm, and on which sheets they are clearest. That needs no letters and no labels. One small sheet says little: clear writing needs
+  about 80 cm² for a sure answer, weak writing more than 300. "Not certain" doesn't mean that nothing is written there. The rows are
+  measured by their height in the scroll, so on sheets that lean a lot they can get lost. And the scan itself isn't checked: a surface that a
+  program has put together from blocks can bring a pattern of its own. [row-test](https://github.com/umesh0100/row-test) goes further. It
+  measures 29 whole scrolls along the flat papyrus, checks the scan too, and finds sure rows in 19, also in four where I know of no published
+  letter: PHerc0842, 1451, 0826 and 0332.
 - **Every sheet finds its scan.** `--zarr` can be the folder with all scans of the scroll when each mesh names its own as `volume_name` in
   `meta.json`, like the [traced sheets of ROSSAAT](https://huggingface.co/datasets/ROSSAAT/herculaneum-traced-sheets) used here. With a
   single scan give the scan itself.
