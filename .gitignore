@@ -6,6 +6,7 @@ dist/
 .venv/
 *.pt
 *.pth
+*.onnx
 *.sha256
 SUBMISSION.md
 HF_CARD.md
