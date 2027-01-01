@@ -184,6 +184,10 @@ def read_sv(args) -> None:
     arr = open_array(args.sv)
     if len(arr.shape) != 3 or arr.shape[0] > min(arr.shape[1:]):
         raise SystemExit(f"expected a volume of (layers, height, width), got {tuple(arr.shape)}")
+    if args.shifts:
+        from .multidepth import read_sv_shifts
+        read_sv_shifts(args, arr)
+        return
     read(args, {1.0: to_u8(np.asarray(arr[:]))}, None)
 
 
@@ -204,6 +208,10 @@ def read_tifxyz(args) -> None:
         up = min(max(up, 1), 20)
     big = upsample_mesh(zyx, nrm, ok, up)
     print(f"sampling {big[2].shape[0]} x {big[2].shape[1]} px from {args.zarr}")
+    if args.shifts:
+        from .multidepth import read_tifxyz_shifts
+        read_tifxyz_shifts(args, *big)
+        return
     offsets = read(args, sample_layers(open_array(args.zarr, args.level), *big, views=tuple(dict.fromkeys(args.view))), big[2])
     if args.refine_tifxyz:
         rev, dz = next(iter(offsets.items()))
@@ -249,6 +257,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--ckpt", required=True, help="reader-v5.pt")
         p.add_argument("--out", required=True, help="ink map to write (.tif, .png or .jpg)")
         p.add_argument("--direction", default="auto", choices=["auto", "forward", "reverse", "both"], help="layer order (default: auto)")
+        p.add_argument("--shifts", type=int, nargs="+", help="integer normal offsets read from one shared slab (e.g. -8 -4 0 4 8)")
         p.add_argument("--voxel-um", type=positive, help="voxel size, only for scans that are neither 8.64 nor 9.36 um")
         p.add_argument("--scale", type=positive, default=1.0, help="read the page larger or smaller; 1.2 can separate soft letters better")
         p.add_argument("--passes", type=int, default=1, choices=[1, 4, 8], help="also read turned and mirrored copies")
