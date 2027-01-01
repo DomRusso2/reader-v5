@@ -112,11 +112,17 @@ A traced sheet of 16 cm² took 18 minutes there with `read-folder`, the download
 levels. On processors with AMX, OpenVINO counts in 16 bit, there it was at most 2. Intel graphics count in 16 bit too, a test tile was at
 most 4 grey levels off. The map of the 8-bit file differs by 1 grey level on average and by 22 at most.
 
-**The 8-bit file** is for processors without AMX. It counts most of the convolutions in 8 bit and is 87 MB instead of 129. Download
-`reader-v5-int8.xml` and `reader-v5-int8.bin` into one folder ([here](https://github.com/umesh0100/reader-v5/releases/tag/int8)) and give it in place of the checkpoint:
-`--ckpt reader-v5-int8.xml --device openvino`. On eight pages with known letters of
-PHerc1447, PHerc0139 and PHerc0009B it finds them nearly as well: mean AUC 0.889 against 0.890, on the page with the largest loss
-0.818 against 0.827. `tools/make_int8.py` made it from ten other public pages, without any labels.
+**The 8-bit file** is for processors without AMX. It counts most of the convolutions in 8 bit and is 87 MB instead of 129. Make it once, that
+needs 5 GB of memory:
+
+```bash
+pip install nncf
+python reader-v5/tools/make_int8.py --ckpt reader-v5.pt --out reader-v5-int8.xml
+```
+
+Then give it in place of the checkpoint: `--ckpt reader-v5-int8.xml --device openvino`. The tool learns the number ranges on ten public pages,
+without any labels. On eight other pages with known letters of PHerc1447, PHerc0139 and PHerc0009B the file finds them nearly as well: mean AUC
+0.889 against 0.890, on the page with the largest loss 0.818 against 0.827.
 
 **Others have done parts of this too.** [cpu-ink](https://github.com/ShadowKingYT444/cpu-ink) by ShadowKingYT444 runs V5 on normal processors with
 OpenVINO and its own 8-bit version, tested on 33 pages with labels. [sheetstream](https://github.com/ricardokraft11/sheetstream) by
