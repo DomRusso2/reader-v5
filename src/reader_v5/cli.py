@@ -35,12 +35,28 @@ def open_array(path: str, level: int = 0):
         import volcomp_zarr  # noqa: F401  (registers the volcomp codec when it is installed)
     except ImportError:
         pass
-    z = zarr.open(path, mode="r")
-    if hasattr(z, "shape"):
-        if level:
-            raise SystemExit("--level needs the folder that holds all levels of the scan, not a single level")
-        return z
-    return z[str(level)]
+    try:
+        from vc_delta3d.zarr3 import register as _reg_vcd3d
+        _reg_vcd3d()
+    except ImportError:
+        pass
+    try:
+        z = zarr.open(path, mode="r")
+        if hasattr(z, "shape"):
+            if level:
+                raise SystemExit("--level needs the folder that holds all levels of the scan, not a single level")
+            return z
+        return z[str(level)]
+    except (ValueError, KeyError, ImportError) as exc:
+        msg = str(exc).lower()
+        missing = type(exc).__name__ == "UnknownCodecError" or any(
+            w in msg for w in ("not available", "not found", "not registered", "unknown codec", "no module named 'vc_delta3d'")
+        )
+        if missing and ("vc-delta3d" in msg or "vc_delta3d" in msg or ".vcd3d.zarr" in str(path).lower()):
+            raise SystemExit(
+                f"{path} needs the vc-delta3d codec (Python >=3.12); install it with: pip install 'vc-delta3d>=0.3.2'"
+            ) from exc
+        raise
 
 
 def load_mesh(folder: Path) -> tuple[np.ndarray, np.ndarray, dict]:
@@ -50,6 +66,14 @@ def load_mesh(folder: Path) -> tuple[np.ndarray, np.ndarray, dict]:
     if (folder / "mask.tif").exists():
         m = tifffile.imread(folder / "mask.tif")
         ok &= (m[..., 0] if m.ndim == 3 else m) > 0
+    elif (folder / "mask.png").exists():
+        m = cv2.imread(str(folder / "mask.png"), cv2.IMREAD_UNCHANGED)
+        if m is None:
+            raise SystemExit(f"could not read {folder / 'mask.png'}")
+        if m.shape[:2] != ok.shape:
+            print(f"warning: mask.png is {m.shape[1]} x {m.shape[0]}, the mesh is {ok.shape[1]} x {ok.shape[0]}: not used")
+        else:
+            ok &= ((m[..., :-1] > 0).any(-1) & (m[..., -1] > 0) if m.shape[-1] in (2, 4) else (m > 0).any(-1)) if m.ndim == 3 else m > 0
     return zyx, ok, meta
 
 
@@ -221,6 +245,10 @@ def read_tifxyz(args) -> None:
             tifffile.imwrite(dst / f"{name}.tif", new[..., k].astype(np.float32))
         if (folder / "mask.tif").exists():
             tifffile.imwrite(dst / "mask.tif", tifffile.imread(folder / "mask.tif"))
+        if (folder / "mask.png").exists():
+            import shutil
+            if (folder / "mask.png").resolve() != (dst / "mask.png").resolve():
+                shutil.copy2(folder / "mask.png", dst / "mask.png")
         (dst / "meta.json").write_text(json.dumps({**meta, "refined_by": "reader-v5"}, indent=2))
         print(f"wrote {dst} (median shift {np.median(np.abs(dz[ok])) * f:.2f} voxels)")
 
